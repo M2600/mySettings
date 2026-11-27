@@ -117,7 +117,13 @@ config.max_fps = 60
 
 -- load local config
 -- put your lua module to ~/.config/wezterm/local.lua
-require("local").apply_to_config(config)
+-- if local config not exist, pass
+local ok, mod = pcall(require, "local")
+if ok then
+	mod.apply_to_config(config)
+else
+
+end
 
 return config
 
