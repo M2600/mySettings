@@ -102,18 +102,53 @@ fi
 
 dbus-update-activation-environment --systemd DISPLAY PULSE_SERVER XMODIFIERS GTK_IM_MODULE QT_IM_MODULE NO_AT_BRIDGE
 
-"$@" >/dev/null 2>&1
-
-# アプリ終了後、残った子プロセス(gvfsd, portal 等)を止める。
+# このユーザの残りプロセス(アプリ本体, gvfsd, portal, pipewire 等)を止める。
 # systemd --user と D-Bus(dbus-broker / dbus-daemon) は残す。
 # (以前は dbus-broker を殺してしまい、次回「ソケットだけ残っている」状態になっていた)
-for pid in $(pgrep -u "$uid"); do
-    [ "$pid" -eq $$ ] && continue
-    case $(ps -o comm= -p "$pid") in
-        systemd|'(sd-pam)'|dbus-daemon|dbus-broker*) ;;
-        *) kill "$pid" 2>/dev/null ;;
-    esac
+user_procs() {
+    for pid in $(pgrep -u "$uid"); do
+        [ "$pid" -eq $$ ] && continue
+        case $(ps -o comm= -p "$pid" 2>/dev/null) in
+            ''|systemd|'(sd-pam)'|dbus-daemon|dbus-broker*) ;;
+            *) echo "$pid" ;;
+        esac
+    done
+}
+stopped=false
+stop_all() {
+    $stopped && return
+    stopped=true
+    trap '' INT TERM HUP
+    # まずアプリ本体に終了を頼み、最大5秒待つ
+    [ -n "${app:-}" ] && kill -TERM "$app" 2>/dev/null
+    for _ in $(seq 50); do
+        [ -n "${app:-}" ] && kill -0 "$app" 2>/dev/null || break
+        sleep 0.1
+    done
+    # 残りを TERM、2秒後にまだいれば KILL
+    pids=$(user_procs)
+    [ -n "$pids" ] && kill -TERM $pids 2>/dev/null
+    sleep 2
+    pids=$(user_procs)
+    [ -n "$pids" ] && kill -KILL $pids 2>/dev/null
+}
+# Ctrl+C・端末を閉じた・親スクリプトの死亡、のどれでも片付ける。
+# Ctrl+C は su が受け取り、こちらには SIGTERM → 2秒後 SIGKILL が来る。
+# KILL で片付けが途中で止まらないよう、片付けは別プロセスで走らせてすぐ抜ける。
+trap 'stop_all </dev/null >/dev/null 2>&1 & disown; exit 130' INT TERM HUP
+
+# アプリはバックグラウンドで動かし、シグナルをすぐ受け取れるようにする
+"$@" >/dev/null 2>&1 &
+app=$!
+
+# 親スクリプトが kill -9 等で死ぬと監視プロセスが一時ディレクトリを消す。
+# それ(=このファイルが消えたこと)を検知したら、こちらも終了する。
+while kill -0 "$app" 2>/dev/null; do
+    [ -e "$0" ] || break
+    sleep 1
 done
+
+stop_all
 INNER
 setfacl -m "u:$user:r" "$work/run.sh"
 
