@@ -274,6 +274,20 @@ alias reboot ' reboot'
 alias neofetch='neofetch; echo R.I.P neofetch.'
 
 alias copy2clipboard='xsel -b -i'
+
+# tmux内の既存シェルにも、アタッチ時に更新されたDISPLAY/XAUTHORITYを反映する
+if [ -n "$TMUX" ]; then
+	_tmux_refresh_display() {
+		local var line
+		for var in DISPLAY XAUTHORITY; do
+			line=$(tmux show-environment "$var" 2>/dev/null)
+			[[ "$line" == "$var="* ]] && export "$line"
+		done
+	}
+	autoload -Uz add-zsh-hook
+	add-zsh-hook preexec _tmux_refresh_display
+fi
+
 if [ -x /usr/bin/src-hilite-lesspipe.sh ]; then
 	alias hilite='/usr/bin/src-hilite-lesspipe.sh'
 	function lesshl() {
