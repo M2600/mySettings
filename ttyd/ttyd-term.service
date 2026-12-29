@@ -1,0 +1,8 @@
+[Unit]
+Description=Forward http://term/ to ttyd
+Requires=ttyd-term.socket
+After=ttyd-term.socket
+
+[Service]
+ExecStart=/usr/lib/systemd/systemd-socket-proxyd 127.0.0.1:7681
+DynamicUser=yes

@@ -1,0 +1,11 @@
+# http://term/ (127.0.0.2:80) で受けて、ttyd-term.service 経由で ttyd (127.0.0.1:7681) に渡す。
+# システム側に置く: /etc/systemd/system/ (80番で待ち受けるため)
+# /etc/hosts に "127.0.0.2 term" が必要。
+[Unit]
+Description=Short URL for ttyd (http://term/)
+
+[Socket]
+ListenStream=127.0.0.2:80
+
+[Install]
+WantedBy=sockets.target
