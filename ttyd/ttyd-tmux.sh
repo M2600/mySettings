@@ -1,5 +1,7 @@
 #!/bin/sh
-name=$(printf '%s' "${1:-main}" | tr -cd 'A-Za-z0-9_-')
+# 引数なし(http://127.0.0.1:7681/):  閉じると消える使い捨てのセッション
+# 引数あり(http://127.0.0.1:7681/?arg=main): その名前の、閉じても残るセッション
+name=$(printf '%s' "$1" | tr -cd 'A-Za-z0-9_-')
 
 # systemdのユーザーサービスはXのログイン前に起動するため、DISPLAYを持っていない。
 # xselやxdg-openが使えるよう、接続のたびに現在のデスクトップの値を取得する。
@@ -24,4 +26,9 @@ if [ -z "$DISPLAY" ]; then
 	if [ -n "$XAUTHORITY" ]; then export XAUTHORITY; else unset XAUTHORITY; fi
 fi
 
-exec tmux new -A -s "${name:-main}"
+if [ -n "$name" ]; then
+	exec tmux new -A -s "$name"
+fi
+
+# destroy-unattachedはこのセッションだけに設定されるので、他のセッションは閉じても残る
+exec tmux new -s "tmp-$$" \; set destroy-unattached on
