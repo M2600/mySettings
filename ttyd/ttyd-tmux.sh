@@ -26,9 +26,15 @@ if [ -z "$DISPLAY" ]; then
 	if [ -n "$XAUTHORITY" ]; then export XAUTHORITY; else unset XAUTHORITY; fi
 fi
 
+# ブラウザのタブ名。シェルの待機中は「ディレクトリ名」、コマンドの実行中は「コマンド - ディレクトリ名」
+# (tmuxの初期設定ではタイトルが外側のttydまで届かないため、set-titlesをonにする。
+# 出力のないコマンドでもすぐ反映されるよう、status-intervalを初期値の15秒から1秒にする)
+dir="#{?#{==:#{pane_current_path},$HOME},~,#{b:pane_current_path}}"
+title="#{?#{==:#{pane_current_command},#{b:default-shell}},,#{pane_current_command} - }$dir"
+
 if [ -n "$name" ]; then
-	exec tmux new -A -s "$name"
+	exec tmux new -A -s "$name" \; set set-titles on \; set set-titles-string "$title" \; set status-interval 1
 fi
 
 # destroy-unattachedはこのセッションだけに設定されるので、他のセッションは閉じても残る
-exec tmux new -s "tmp-$$" \; set destroy-unattached on
+exec tmux new -s "tmp-$$" \; set destroy-unattached on \; set set-titles on \; set set-titles-string "$title" \; set status-interval 1
